@@ -1,0 +1,25 @@
+# Runtime secrets and credentials — never commit these
+.env
+data/cameras.yaml
+
+# Runtime-generated files
+data/mediamtx.generated.yml
+data/recordings-index.json
+data/sub-recordings-index.json
+data/recording-state.json
+data/preroll/
+
+# Recorded clips (can be large; store outside the repo)
+data/recordings/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Editor / OS
+.DS_Store
+*.swp
+*.swo

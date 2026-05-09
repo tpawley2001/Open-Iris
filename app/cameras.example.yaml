@@ -1,0 +1,68 @@
+cameras:
+  # Minimal example — just a live stream, no recording or detection.
+  - id: front-door
+    name: Front Door
+    rtsp_url: rtsp://username:password@192.168.1.50:554/h264Preview_01_main
+    enabled: true
+
+  # Full example — dual stream, motion-triggered HD recording with AI detection.
+  - id: driveway
+    name: Driveway
+    rtsp_url: rtsp://username:password@192.168.1.51:554/h264Preview_01_main
+    rtsp_url_sub: rtsp://username:password@192.168.1.51:554/h264Preview_01_sub
+    snapshot_url: http://192.168.1.51/cgi-bin/snapshot.cgi
+    enabled: true
+    record:
+      enabled: true
+      mode: motion          # "motion" (AI-triggered HD) or "continuous" (always-on HD)
+      segment_seconds: 60   # clip segment length while event is active
+      pre_roll_seconds: 5   # seconds of pre-roll buffer prepended to each clip
+      retention_days: 30    # delete HD clips older than this many days
+    detect:
+      enabled: true
+      labels:               # objects that trigger HD recording
+        - person
+        - car
+      min_confidence: 0.50  # minimum CodeProject.AI confidence score (0.0–1.0)
+      cooldown_seconds: 20  # keep recording active this long after last match
+      poll_interval_seconds: 3
+      webhook_url:          # optional: POST here when motion is detected
+
+  # Continuous HD recording example — always on, no AI detection needed.
+  - id: backyard
+    name: Backyard
+    rtsp_url: rtsp://username:password@192.168.1.52:554/h264Preview_01_main
+    rtsp_url_sub: rtsp://username:password@192.168.1.52:554/h264Preview_01_sub
+    enabled: true
+    record:
+      enabled: true
+      mode: continuous
+      segment_seconds: 300
+      retention_days: 14
+
+  # Hikvision PTZ camera example.
+  - id: gate
+    name: Gate PTZ
+    rtsp_url: rtsp://username:password@192.168.1.53:554/h264Preview_01_main
+    rtsp_url_sub: rtsp://username:password@192.168.1.53:554/h264Preview_01_sub
+    snapshot_url: http://192.168.1.53/cgi-bin/snapshot.cgi
+    enabled: true
+    record:
+      enabled: true
+      mode: motion
+      segment_seconds: 60
+      retention_days: 30
+    detect:
+      enabled: true
+      labels:
+        - person
+      min_confidence: 0.55
+      cooldown_seconds: 30
+      poll_interval_seconds: 4
+    ptz:
+      enabled: true
+      type: hikvision        # "hikvision" or "dahua"
+      # base_url is inferred from rtsp_url if omitted
+      base_url: http://192.168.1.53
+      username: username
+      password: password

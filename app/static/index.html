@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Open-Iris NVR</title>
+    <link rel="stylesheet" href="/static/styles.css?v=4">
+    <script src="/static/hls.min.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-icon">&#9673;</span>
+        <span class="brand-name">Open-Iris</span>
+      </div>
+      <nav class="tabs">
+        <button class="tab active" data-tab="live">Live</button>
+        <button class="tab" data-tab="clips">Clips</button>
+        <button class="tab" data-tab="cameras">Cameras</button>
+        <button class="tab" data-tab="discover">Discover</button>
+      </nav>
+      <div id="statusBar" class="status-bar"></div>
+    </header>
+
+    <!-- Live Tab -->
+    <main class="tab-panel active" id="tab-live">
+      <div class="panel-toolbar">
+        <h2>Live View</h2>
+        <button id="reloadButton" class="btn btn-primary">Reload Cameras</button>
+      </div>
+      <div id="liveStatus" class="info-text">Loading cameras...</div>
+      <div id="grid" class="camera-grid"></div>
+    </main>
+
+    <!-- Clips Tab -->
+    <main class="tab-panel" id="tab-clips">
+      <div class="panel-toolbar">
+        <h2>Recording Clips</h2>
+        <div class="filter-row">
+          <select id="filterCamera" class="select-input">
+            <option value="">All cameras</option>
+          </select>
+          <input id="filterDate" type="date" class="date-input">
+          <select id="filterStatus" class="select-input">
+            <option value="">All statuses</option>
+            <option value="completed">Completed</option>
+            <option value="recording">Recording</option>
+            <option value="failed">Failed</option>
+          </select>
+          <button id="filterApply" class="btn btn-secondary">Filter</button>
+        </div>
+      </div>
+      <div id="clipsStatus" class="info-text">Loading clips...</div>
+      <div id="clipsList" class="clips-list"></div>
+    </main>
+
+    <!-- Cameras Tab -->
+    <main class="tab-panel" id="tab-cameras">
+      <div class="panel-toolbar">
+        <h2>Camera Management</h2>
+        <button id="addCameraButton" class="btn btn-primary">+ Add Camera</button>
+      </div>
+      <div id="cameraMgmtStatus" class="info-text"></div>
+      <div id="cameraTable" class="camera-table-wrap"></div>
+    </main>
+
+    <!-- Discover Tab -->
+    <main class="tab-panel" id="tab-discover">
+      <div class="panel-toolbar">
+        <h2>LAN Discovery</h2>
+        <div class="filter-row">
+          <input id="cidrInput" class="text-input" type="text" placeholder="192.168.1.0/24">
+          <button id="scanButton" class="btn btn-primary">Scan LAN</button>
+        </div>
+      </div>
+      <div id="discoveryStatus" class="info-text">Waiting to scan.</div>
+      <div id="discoveryResults" class="discovery-grid"></div>
+    </main>
+
+    <!-- Camera modal -->
+    <div id="cameraModal" class="modal hidden">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3 id="modalTitle">Add Camera</h3>
+          <button class="modal-close" id="modalClose">&times;</button>
+        </div>
+        <form id="cameraForm" class="camera-form">
+          <input type="hidden" id="editCameraId">
+          <div class="form-row">
+            <label>ID (slug)</label>
+            <input type="text" id="fId" placeholder="front-door" required>
+          </div>
+          <div class="form-row">
+            <label>Name</label>
+            <input type="text" id="fName" placeholder="Front Door" required>
+          </div>
+          <div class="form-row">
+            <label>RTSP URL (main / high quality)</label>
+            <input type="text" id="fRtsp" placeholder="rtsp://user:pass@192.168.1.x:554/h264Preview_01_main" required>
+          </div>
+          <div class="form-row">
+            <label>RTSP Sub-stream <span class="opt">(low quality, optional)</span></label>
+            <input type="text" id="fRtspSub" placeholder="rtsp://user:pass@192.168.1.x:554/h264Preview_01_sub">
+          </div>
+          <div class="form-row">
+            <label>Snapshot URL <span class="opt">(optional)</span></label>
+            <input type="text" id="fSnapshot" placeholder="http://192.168.1.x/cgi-bin/snapshot.cgi">
+          </div>
+          <div class="form-row">
+            <label>Enabled</label>
+            <input type="checkbox" id="fEnabled" checked>
+          </div>
+          <fieldset class="form-section">
+            <legend>Recording</legend>
+            <div class="form-row">
+              <label>Mode</label>
+              <select id="fRecordMode">
+                <option value="motion">Motion-triggered</option>
+                <option value="continuous">Continuous</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Segment (seconds)</label>
+              <input type="number" id="fSegment" value="60" min="10" max="3600">
+            </div>
+            <div class="form-row">
+              <label>Pre-roll (seconds)</label>
+              <input type="number" id="fPreroll" value="0" min="0" max="60">
+            </div>
+            <div class="form-row">
+              <label>Retention (days)</label>
+              <input type="number" id="fRetention" value="30" min="1" max="365">
+            </div>
+          </fieldset>
+          <fieldset class="form-section">
+            <legend>Detection</legend>
+            <div class="form-row">
+              <label>Enabled</label>
+              <input type="checkbox" id="fDetectEnabled">
+            </div>
+            <div class="form-row">
+              <label>Labels</label>
+              <input type="text" id="fLabels" placeholder="person, car">
+            </div>
+            <div class="form-row">
+              <label>Min confidence</label>
+              <input type="number" id="fConfidence" value="0.5" min="0.1" max="1.0" step="0.05">
+            </div>
+            <div class="form-row">
+              <label>Cooldown (sec)</label>
+              <input type="number" id="fCooldown" value="20" min="5" max="300">
+            </div>
+            <div class="form-row">
+              <label>Poll interval (sec)</label>
+              <input type="number" id="fPoll" value="3" min="1" max="60">
+            </div>
+            <div class="form-row">
+              <label>Webhook URL <span class="opt">(optional)</span></label>
+              <input type="text" id="fWebhook" placeholder="https://...">
+            </div>
+          </fieldset>
+          <fieldset class="form-section">
+            <legend>PTZ</legend>
+            <div class="form-row">
+              <label>Enabled</label>
+              <input type="checkbox" id="fPtzEnabled">
+            </div>
+            <div class="form-row">
+              <label>Type</label>
+              <select id="fPtzType">
+                <option value="hikvision">Hikvision</option>
+                <option value="dahua">Dahua</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Base URL <span class="opt">(auto from RTSP)</span></label>
+              <input type="text" id="fPtzUrl" placeholder="http://192.168.1.x">
+            </div>
+            <div class="form-row">
+              <label>Username</label>
+              <input type="text" id="fPtzUser">
+            </div>
+            <div class="form-row">
+              <label>Password</label>
+              <input type="password" id="fPtzPass">
+            </div>
+          </fieldset>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost" id="modalCancel">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="modalSave">Save Camera</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Video modal -->
+    <div id="videoModal" class="modal hidden">
+      <div class="modal-box modal-box-wide">
+        <div class="modal-header">
+          <h3 id="videoModalTitle">Stream</h3>
+          <div class="stream-quality-btns">
+            <button class="btn btn-secondary btn-sm active" id="qualityHigh">High</button>
+            <button class="btn btn-secondary btn-sm" id="qualityLow">Low</button>
+          </div>
+          <button class="modal-close" id="videoModalClose">&times;</button>
+        </div>
+        <div class="video-modal-body">
+          <video id="modalVideo" controls autoplay muted playsinline></video>
+        </div>
+      </div>
+    </div>
+
+    <script src="/static/app.js?v=5" defer></script>
+  </body>
+</html>

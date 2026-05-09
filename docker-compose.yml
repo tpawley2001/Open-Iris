@@ -1,0 +1,61 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: open-iris-api
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      CAMERA_CONFIG_PATH: /data/cameras.yaml
+      MEDIAMTX_CONFIG_PATH: /data/mediamtx.generated.yml
+      MEDIAMTX_RTSP_ADDRESS: :19554
+      MEDIAMTX_HLS_ADDRESS: :18991
+      MEDIAMTX_API_ADDRESS: :19997
+      MEDIAMTX_RTSP_PUSH: rtsp://127.0.0.1:19554
+      HLS_UPSTREAM: http://127.0.0.1:18991
+      CODEPROJECTAI_URL: http://localhost:32168
+      RECORDING_STATE_PATH: /data/recording-state.json
+      # Recordings are stored inside ./data by default.
+      # To use external storage, change these paths and add a volume mount below.
+      RECORDINGS_DIR: /data/recordings/hd
+      SUB_RECORDINGS_DIR: /data/recordings/sub
+      EVENTS_INDEX_PATH: /data/recordings-index.json
+      SUB_EVENTS_INDEX_PATH: /data/sub-recordings-index.json
+      PREROLL_DIR: /data/preroll
+      DEFAULT_SCAN_CIDR: ${DEFAULT_SCAN_CIDR:-192.168.1.0/24}
+      FFMPEG_BIN: /usr/bin/ffmpeg
+      RETENTION_CHECK_INTERVAL: "3600"
+      HEALTH_CHECK_INTERVAL: "30"
+      BLUE_NVR_USERNAME: ${BLUE_NVR_USERNAME:-}
+      BLUE_NVR_PASSWORD: ${BLUE_NVR_PASSWORD:-}
+    volumes:
+      - ./app:/app/app:ro
+      - ./data:/data
+      # Uncomment and adjust to store recordings on a separate drive:
+      # - /mnt/your-drive:/mnt/your-drive
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8099"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8099/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: open-iris-mediamtx
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./data/mediamtx.generated.yml:/mediamtx.yml
+
+  codeprojectai:
+    image: codeproject/ai-server:latest
+    container_name: open-iris-codeprojectai
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      ASPNETCORE_URLS: "http://+:32168"
+      DisableLegacyPort: "true"
+    volumes:
+      - ./data/codeprojectai-appsettings.json:/app/server/appsettings.json
